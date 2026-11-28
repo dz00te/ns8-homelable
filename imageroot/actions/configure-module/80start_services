@@ -13,5 +13,12 @@ exec 1>&2 # Redirect any output to the journal (stderr)
 # Restart the pod only: the containers stop with it (BindsTo=) and start
 # again with it (Requires=). Restarting them in the same job kills the
 # pod start before the pod ID file exists.
+# The MCP server starts with the pod only if enabled (WantedBy= of the
+# pod creates the homelable.service.wants/ link).
+if [[ "${MCP_ENABLED}" == "True" ]]; then
+    systemctl --user enable homelable-mcp.service
+else
+    systemctl --user disable --now homelable-mcp.service
+fi
 systemctl --user enable homelable.service
 systemctl --user restart homelable.service

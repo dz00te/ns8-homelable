@@ -1,0 +1,44 @@
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Homelable MCP server, optional. It is not in the Requires= of the pod:
+# configure-module enables it only when the MCP server is enabled, and
+# WantedBy=homelable.service makes the pod start it. The keys come from
+# secrets.env through the podman environment (--env=NAME without a
+# value): they stay off the command line, and the container gets no
+# other secret.
+#
+[Unit]
+Description=Homelable MCP server
+BindsTo=homelable.service
+After=homelable.service homelable-backend.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+EnvironmentFile=%E/state/secrets.env
+WorkingDirectory=%E/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/%N.pid %t/%N.ctr-id
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/%N.pid \
+    --cidfile=%t/%N.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file=%t/homelable.pod-id \
+    --replace --name=%N \
+    --env=MCP_API_KEY \
+    --env=MCP_SERVICE_KEY \
+    --env=BACKEND_URL=http://127.0.0.1:8000 \
+    ${HOMELABLE_MCP_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id
+PIDFile=%t/%N.pid
+Type=forking
+
+[Install]
+WantedBy=homelable.service

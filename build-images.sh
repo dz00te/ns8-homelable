@@ -39,7 +39,8 @@ buildah run \
 buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui/dist /ui
 # Setup the entrypoint, ask to reserve two TCP ports with the label and set a rootless container.
-# Homelable runs as a pod: backend (FastAPI + nmap) and frontend (nginx).
+# Homelable runs as a pod: backend (FastAPI + nmap), frontend (nginx) and
+# the optional MCP server.
 # The second port is for the optional MCP server; portsadm allocates it
 # on instances created before it was requested.
 buildah config --entrypoint=/ \
@@ -47,7 +48,7 @@ buildah config --entrypoint=/ \
     --label="org.nethserver.tcp-ports-demand=2" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.20.1" \
-    --label="org.nethserver.images=ghcr.io/pouzor/homelable-backend:3.8.0 ghcr.io/pouzor/homelable-frontend:3.8.0" \
+    --label="org.nethserver.images=ghcr.io/pouzor/homelable-backend:3.8.0 ghcr.io/pouzor/homelable-frontend:3.8.0 ghcr.io/pouzor/homelable-mcp:3.8.0" \
     "${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"
