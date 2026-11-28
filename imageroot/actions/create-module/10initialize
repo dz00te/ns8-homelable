@@ -9,6 +9,9 @@
 # Generate the per-instance SECRET_KEY and set the default settings.
 # Secrets never go to the environment (Redis, readable by all modules):
 # they stay in state/secrets.env, mode 0600, included in the backup.
+# TCP_PORT serves the web interface, TCP_MCP_PORT the optional MCP
+# server. TCP_MCP_PORT must be set here: clone-module copies only the
+# variables missing in the destination, the source port included.
 #
 
 import os
@@ -23,7 +26,11 @@ if not os.path.exists(path):
     finally:
         os.umask(oldmask)
 
+tcp_ports = os.environ["TCP_PORTS"].split(",")
+
 agent.mset_env({
+    "TCP_MCP_PORT": tcp_ports[1],
+    "MCP_ENABLED": "False",
     "TRAEFIK_HTTP2HTTPS": "True",
     "TRAEFIK_LETS_ENCRYPT": "False",
     "HOMELABLE_ADMIN_USER": "admin",
