@@ -5,8 +5,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# If the control reaches this step, the service can be enabled and started
+set -e
+exec 1>&2 # Redirect any output to the journal (stderr)
 
-touch smarthost.env
-
-systemctl --user enable --now homelable.service
+# If the control reaches this step, the service can be enabled and started.
+# The restart recreates the pod, to apply a changed pasta subnet.
+systemctl --user enable homelable.service
+systemctl --user restart homelable.service homelable-backend.service homelable-frontend.service
