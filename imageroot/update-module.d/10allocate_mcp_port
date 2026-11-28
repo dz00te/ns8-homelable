@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/bin/bash
 
 #
 # Copyright (C) 2023 Nethesis S.r.l.
@@ -7,22 +7,11 @@
 
 #
 # Allocate the MCP server port on instances created before the image
-# requested two TCP ports: update-module raises the ports demand but
-# allocates nothing. keep_existing keeps TCP_PORT, so the main route is
-# untouched; the new port may not follow it, so TCP_PORTS is not used.
-# It runs before 80restart, which publishes the port with the pod.
+# requested it. It runs before 80restart, which publishes the port with
+# the pod. A failure here is only a warning in the journal: the next
+# configure-module retries, and fails if the MCP server is enabled.
 #
 
-import os
-import sys
-import agent
+exec 1>&2 # Redirect any output to the journal (stderr)
 
-if os.environ.get("TCP_MCP_PORT"):
-    sys.exit(0)
-
-start, _end = agent.allocate_ports(1, "tcp", keep_existing=True)
-agent.mset_env({
-    "TCP_MCP_PORT": str(start),
-    "MCP_ENABLED": os.environ.get("MCP_ENABLED", "False"),
-})
-print(f"Allocated TCP port {start} to the MCP server", file=sys.stderr)
+exec allocate-mcp-port

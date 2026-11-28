@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Retry the MCP server port allocation, if the update hook failed. The
+# failure stops the configuration only when the MCP server is enabled:
+# otherwise the pod publishes the MCP port on a random host port, unused.
+#
+
+import json
+import subprocess
+import sys
+import agent
+
+data = json.load(sys.stdin)
+
+if subprocess.run(["allocate-mcp-port"], stdout=sys.stderr).returncode != 0:
+    agent.assert_exp(not data.get("mcp_enabled", False), "The MCP server port is not allocated")
+    print(agent.SD_WARNING + "The MCP server port is not allocated: the MCP server cannot be enabled", file=sys.stderr)
