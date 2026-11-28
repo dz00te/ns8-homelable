@@ -1,0 +1,17 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Restart the pod, so the containers run the images and the units of the
+# new module version. The containers stop with the pod (BindsTo=) and
+# start again with it (Requires=, Wants=). try-restart does nothing if
+# the module was never configured, so the pod is not running.
+#
+
+exec 1>&2 # Redirect any output to the journal (stderr)
+
+systemctl --user try-restart homelable.service
