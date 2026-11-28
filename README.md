@@ -76,9 +76,12 @@ Example with Claude Code:
 
     claude mcp add --transport http homelable https://mcp.example.org/mcp/ --header "X-API-Key: <key>"
 
-Some clients, Claude Code included, refuse a self-signed certificate: enable
-Let's Encrypt for the MCP host name. Plain HTTP (Force HTTPS disabled) works
-too, but the key travels in clear: use it only on a trusted network.
+The key travels in the `X-API-Key` header of every request: in real use keep
+**Force HTTPS** enabled, with a valid certificate for the MCP host name, from
+Let's Encrypt or uploaded to NethServer (**Settings > TLS certificates**).
+Clients that verify the certificate, such as Claude Code and Unsloth Studio,
+refuse the self-signed one. Plain HTTP (Force HTTPS disabled) works too, but
+the key travels in clear: use it only for tests on a trusted network.
 
 **Regenerate the key** with the **Regenerate key** button, or from the command
 line:
