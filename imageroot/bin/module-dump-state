@@ -1,0 +1,67 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Save a consistent copy of the SQLite database in the ns8-dump/ directory
+# of the homelable-data volume. The live database is excluded from the
+# snapshot (etc/state-exclude.conf). The working directory is the state
+# dir. The volume files belong to a subuid: access them with podman unshare.
+#
+
+set -e
+exec 1>&2 # Redirect any output to the journal (stderr)
+
+dump_dir=ns8-dump
+
+configured ()
+{
+    grep -q '^TRAEFIK_HOST=.' environment
+}
+
+if ! podman volume exists homelable-data; then
+    if ! configured; then
+        echo "Homelable was never configured: nothing to dump"
+        exit 0
+    fi
+    echo "[ERROR] Homelable is configured but the homelable-data volume is missing"
+    exit 1
+fi
+
+volume=$(podman volume inspect homelable-data --format '{{.Mountpoint}}')
+
+# Remove the dump left by a failed backup
+podman unshare rm -rf "${volume}/${dump_dir}"
+
+if ! podman unshare test -e "${volume}/homelab.db"; then
+    if ! configured; then
+        echo "Homelable was never configured: nothing to dump"
+        exit 0
+    fi
+    echo "[ERROR] Homelable is configured but homelab.db is missing"
+    exit 1
+fi
+
+if systemctl --user -q is-active homelable-backend.service; then
+    # Online copy with the SQLite backup API: consistent, no downtime
+    podman exec homelable-backend python -c '
+import os, sqlite3
+os.makedirs("/app/data/ns8-dump", exist_ok=True)
+src = sqlite3.connect("/app/data/homelab.db", timeout=30)
+dst = sqlite3.connect("/app/data/ns8-dump/homelab.db")
+src.backup(dst)
+dst.close()
+src.close()
+'
+else
+    # Backend stopped: cold copy, with the journal if a crash left one
+    podman unshare mkdir "${volume}/${dump_dir}"
+    for dbfile in homelab.db homelab.db-journal; do
+        if podman unshare test -e "${volume}/${dbfile}"; then
+            podman unshare cp -pv "${volume}/${dbfile}" "${volume}/${dump_dir}/"
+        fi
+    done
+fi
