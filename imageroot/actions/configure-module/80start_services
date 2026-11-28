@@ -10,5 +10,8 @@ exec 1>&2 # Redirect any output to the journal (stderr)
 
 # If the control reaches this step, the service can be enabled and started.
 # The restart recreates the pod, to apply a changed pasta subnet.
+# Restart the pod only: the containers stop with it (BindsTo=) and start
+# again with it (Requires=). Restarting them in the same job kills the
+# pod start before the pod ID file exists.
 systemctl --user enable homelable.service
-systemctl --user restart homelable.service homelable-backend.service homelable-frontend.service
+systemctl --user restart homelable.service
