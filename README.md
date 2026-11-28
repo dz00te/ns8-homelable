@@ -1,84 +1,80 @@
 # ns8-homelable
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+[Homelable](https://github.com/Pouzor/homelable) maps your home lab: it discovers
+hosts and services on the network with nmap and draws them on an interactive,
+editable diagram with live status.
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-homelable/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
-
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
-
-1. Rename some references inside the repo:
-   ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//')
-   git mv imageroot/systemd/user/homelable.service imageroot/systemd/user/${modulename}.service
-   git mv tests/homelable.robot tests/${modulename}.robot
-   sed -i "s/homelable/${modulename}/g" $(find .github/ .devcontainer/ * -type f)
-   git commit -a -m "Repository initialization"
-   ```
-
-1. Edit this `README.md` file, by replacing this section with your module
-   description
-
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
-
-1. Commit and push your local changes
+This module runs Homelable 3.8.0 as a rootless pod (backend and frontend) on
+NethServer 8.
 
 ## Install
 
-Instantiate the module with:
+Install from the Software Center: in cluster-admin, add a software repository
+named `dz00te` with URL `https://forge.dzlab.net/ns8/updates/` (see the
+[repository website](https://forge.dzlab.net/) for instructions), then install
+Homelable from the Software Center.
 
-    add-module ghcr.io/nethserver/homelable:latest 1
+Install from CLI, replacing `<version>` with the
+[latest release](https://github.com/dz00te/ns8-homelable/releases/latest)
+(e.g. `0.1.0`) and `1` with the ID of the target node:
 
-The output of the command will return the instance name.
-Output example:
-
-    {"module_id": "homelable1", "image_name": "homelable", "image_url": "ghcr.io/nethserver/homelable:latest"}
+    add-module ghcr.io/dz00te/homelable:<version> 1
 
 ## Configure
 
-Let's assume that the homelable instance is named `homelable1`.
+Open the module **Settings** page and set:
 
-Launch `configure-module`, by setting the following parameters:
-- `<MODULE_PARAM1_NAME>`: <MODULE_PARAM1_DESCRIPTION>
-- `<MODULE_PARAM2_NAME>`: <MODULE_PARAM2_DESCRIPTION>
-- ...
+- **Hostname**: Homelable is served on its own host name (no subpath).
+- **Let's Encrypt** and **Force HTTPS**.
+- **Administrator username and password**: the password is required the first
+  time; leave it empty later to keep the current one. Only its bcrypt hash is
+  stored.
+- **Networks to scan**: one IPv4 network per line. This is only the initial
+  value: once you save the scan ranges from the Homelable interface, those take
+  precedence.
+- **Advanced > Pod network**: see [Pod network](#pod-network).
 
-Example:
+From the command line (instance `homelable1`):
 
-    api-cli run module/homelable1/configure-module --data '{}'
+    api-cli run module/homelable1/configure-module --data '{
+      "host": "homelable.example.org",
+      "http2https": true,
+      "lets_encrypt": false,
+      "admin_username": "admin",
+      "admin_password": "<password>",
+      "scanner_ranges": ["192.168.1.0/24"],
+      "pasta_network": "10.255.255.0/24"
+    }'
 
-The above command will:
-- start and configure the homelable instance
-- (describe configuration process)
-- ...
+Then browse to `https://<hostname>` and log in.
 
-Send a test HTTP request to the homelable backend service:
+## Pod network
 
-    curl http://127.0.0.1/homelable/
+The pod runs on a dedicated private subnet (default `10.255.255.0/24`), so the
+scanner does not see the node itself and is not fooled by the node ARP cache.
+The subnet must not overlap the networks to scan or any network the node can
+reach, VPNs and routed networks included: the settings page refuses an
+overlapping subnet. If you add such a network later, change the subnet in
+**Advanced** and save.
 
-## Smarthost setting discovery
+The same check runs on restore and clone: if the saved subnet overlaps a
+network of the target node, the operation fails. Restore on a node without the
+conflict, or change the conflicting network first.
 
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-homelable starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
+## Limitations
 
-Furthermore if smarthost setup is changed when homelable is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
+- **No MAC addresses**: in rootless mode the scanner cannot read the MAC
+  address of the hosts, so devices are identified by IP address only. Use
+  static addresses or DHCP reservations for the devices you map.
+- MCP server and OIDC login are not included in this version.
+- After a restore or a clone, Let's Encrypt is disabled: enable it again from
+  the Settings page.
 
-See also the `systemd/user/homelable.service` file.
+## Backup and restore
 
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
+The backup includes the Homelable data volume (database, uploads, scan
+settings) and the instance secrets. The SQLite database is saved with a
+consistent copy, without stopping the service.
 
 ## Uninstall
 
@@ -86,15 +82,29 @@ To uninstall the instance:
 
     remove-module --no-preserve homelable1
 
+## Debug
+
+Enter the module environment:
+
+    runagent -m homelable1
+
+Check the services:
+
+    systemctl --user status homelable.service homelable-backend.service homelable-frontend.service
+
+Container logs go to the journal (`podman logs` is empty for rootless
+containers). As root:
+
+    journalctl _UID=$(id -u homelable1) -t homelable-backend --no-pager
+
 ## Running tests locally
 
-This module uses the NS8 standard testing infrastructure. For instructions on how to run the test suite locally, refer to the [Running tests locally](https://github.com/NethServer/ns8-github-actions/blob/v1/README.md#running-tests-locally) section of the ns8-github-actions README.
+This module uses the NS8 standard testing infrastructure. For instructions on
+how to run the test suite locally, refer to the
+[Running tests locally](https://github.com/NethServer/ns8-github-actions/blob/v1/README.md#running-tests-locally)
+section of the ns8-github-actions README.
 
-## UI translation
+## Documentation
 
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/code-hosting.html#code-hosting-github-notifications) to your repository
-- add your repository to [hosted.weblate.org](https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+- [Homelable GitHub](https://github.com/Pouzor/homelable)
+- [Homelable installation guide](https://github.com/Pouzor/homelable/blob/v3.8.0/INSTALLATION.md)
