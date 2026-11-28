@@ -1,0 +1,41 @@
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Homelable backend: FastAPI and the nmap scanner. It runs as uid 0 in
+# the container, so the scanner uses SYN scans (-sS), which need NET_RAW.
+#
+[Unit]
+Description=Homelable backend (FastAPI and nmap scanner)
+BindsTo=homelable.service
+After=homelable.service
+Before=homelable-frontend.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+WorkingDirectory=%E/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/%N.pid %t/%N.ctr-id
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/%N.pid \
+    --cidfile=%t/%N.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file=%t/homelable.pod-id \
+    --replace --name=%N \
+    --cap-add=NET_RAW \
+    --volume=homelable-data:/app/data:Z \
+    --env-file=%E/state/homelable.env \
+    --env-file=%E/state/secrets.env \
+    ${HOMELABLE_BACKEND_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id
+PIDFile=%t/%N.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

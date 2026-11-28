@@ -4,30 +4,36 @@
 #
 
 #
-# This systemd unit starts a homelable instance using Podman.
-# Most parts of this file come from podman-generate-systemd.
+# This systemd unit creates the Homelable pod. The pod runs on a
+# dedicated pasta subnet (PASTA_* variables, set by create-module and
+# configure-module): with the default pasta network the container shares
+# the node address and the scanner sees the node itself and the host ARP
+# cache. The frontend nginx config has the backend upstream hardcoded as
+# "backend": resolve it to the pod loopback.
 #
 [Unit]
-Description=homelable server
+Description=Homelable pod
+Requires=homelable-backend.service homelable-frontend.service
+Before=homelable-backend.service homelable-frontend.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
 EnvironmentFile=%E/state/environment
 WorkingDirectory=%E/state
 Restart=always
-ExecStartPre=/bin/rm -f %t/homelable.pid %t/homelable.ctr-id
-ExecStartPre=-runagent discover-smarthost
-ExecStart=/usr/bin/podman run \
-    --detach \
-    --conmon-pidfile=%t/homelable.pid \
-    --cidfile=%t/homelable.ctr-id \
-    --cgroups=no-conmon \
-    --replace --name=%N \
-    --publish=127.0.0.1:${TCP_PORT}:8080 \
-    --env-file=smarthost.env \
-    ${ECHO_SERVER_IMAGE}
-ExecStop=/usr/bin/podman stop --ignore --cidfile %t/homelable.ctr-id -t 10
-ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/homelable.ctr-id
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/homelable.pid %t/homelable.pod-id
+ExecStartPre=/usr/bin/podman pod create \
+    --infra-conmon-pidfile=%t/homelable.pid \
+    --pod-id-file=%t/homelable.pod-id \
+    --name=homelable \
+    --publish=127.0.0.1:${TCP_PORT}:80 \
+    --add-host=backend:127.0.0.1 \
+    --network=pasta:-a,${PASTA_ADDR},-n,${PASTA_PREFIX},-g,${PASTA_GW} \
+    --replace
+ExecStart=/usr/bin/podman pod start --pod-id-file=%t/homelable.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file=%t/homelable.pod-id -t 10
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file=%t/homelable.pod-id
 PIDFile=%t/homelable.pid
 Type=forking
 
