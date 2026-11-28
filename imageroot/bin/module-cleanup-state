@@ -1,0 +1,19 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Remove the database copy created by module-dump-state. The copied
+# files keep the subuid owner of the volume: remove them with podman unshare.
+#
+
+set -e
+exec 1>&2 # Redirect any output to the journal (stderr)
+
+if podman volume exists homelable-data; then
+    volume=$(podman volume inspect homelable-data --format '{{.Mountpoint}}')
+    podman unshare rm -rf "${volume}/ns8-dump"
+fi

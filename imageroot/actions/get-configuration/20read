@@ -6,9 +6,23 @@
 #
 
 import json
+import os
 import sys
 import agent
 
-config = {}
+env = os.environ
+secrets_path = os.path.join(env["AGENT_STATE_DIR"], "secrets.env")
+secrets_env = agent.read_envfile(secrets_path) if os.path.exists(secrets_path) else {}
+
+config = {
+    "host": env.get("TRAEFIK_HOST", ""),
+    "http2https": env.get("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
+    "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT", "False").lower() == "true",
+    "admin_username": env.get("HOMELABLE_ADMIN_USER", "admin"),
+    "scanner_ranges": [r for r in env.get("HOMELABLE_SCANNER_RANGES", "").split(",") if r],
+    "pasta_network": env.get("PASTA_NETWORK", "10.255.255.0/24"),
+    # Never return the hash: only tell if a password is set
+    "admin_password_set": bool(secrets_env.get("AUTH_PASSWORD_HASH")),
+}
 
 json.dump(config, fp=sys.stdout)

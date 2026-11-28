@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Generate the per-instance SECRET_KEY and set the default settings.
+# Secrets never go to the environment (Redis, readable by all modules):
+# they stay in state/secrets.env, mode 0600, included in the backup.
+#
+
+import os
+import secrets
+import agent
+
+path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
+if not os.path.exists(path):
+    oldmask = os.umask(0o077)  # create the secrets file with mode 0600
+    try:
+        agent.write_envfile(path, {"SECRET_KEY": secrets.token_hex(32)})
+    finally:
+        os.umask(oldmask)
+
+agent.mset_env({
+    "TRAEFIK_HTTP2HTTPS": "True",
+    "TRAEFIK_LETS_ENCRYPT": "False",
+    "HOMELABLE_ADMIN_USER": "admin",
+    "PASTA_NETWORK": "10.255.255.0/24",
+    "PASTA_ADDR": "10.255.255.2",
+    "PASTA_PREFIX": "24",
+    "PASTA_GW": "10.255.255.1",
+})

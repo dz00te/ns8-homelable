@@ -1,0 +1,43 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Put the database copy saved by module-dump-state back in place: 10restore
+# restored the homelable-data volume without the live database files (see
+# etc/state-exclude.conf). This step must complete before 50configure,
+# which starts the services through configure-module.
+# The volume files belong to a subuid: access them with podman unshare.
+#
+
+set -e -o pipefail
+exec 1>&2 # Redirect any output to the journal (stderr)
+
+dump_dir=ns8-dump
+
+configured ()
+{
+    grep -q '^TRAEFIK_HOST=.' environment
+}
+
+if podman volume exists homelable-data; then
+    volume=$(podman volume inspect homelable-data --format '{{.Mountpoint}}')
+    if podman unshare test -e "${volume}/${dump_dir}/homelab.db"; then
+        # A journal that does not belong to the dump would corrupt it
+        podman unshare rm -f "${volume}/homelab.db" "${volume}/homelab.db-journal"
+        podman unshare mv -v "${volume}/${dump_dir}"/* "${volume}/"
+        podman unshare rm -rf "${volume}/${dump_dir}"
+        exit 0
+    fi
+fi
+
+if ! configured; then
+    echo "Homelable was never configured: nothing to restore"
+    exit 0
+fi
+
+echo "[ERROR] Homelable is configured but the snapshot contains no database"
+exit 1

@@ -5,32 +5,62 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+#
+# Save the settings, hash the admin password and write the env file of
+# the backend. Non-secret values go to the environment; the password
+# hash goes to state/secrets.env (0600) next to SECRET_KEY.
+#
+
+import ipaddress
 import json
+import os
+import subprocess
 import sys
 import agent
-import agent.tasks
-import os
 
-request = json.load(sys.stdin)
+data = json.load(sys.stdin)
 
-# TODO: do something with the request payload. For example configure a
-# custom route in our web router. Here the path is hardcoded as
-# 'homelable'.
+host = data["host"]
+h2hs = data["http2https"]
+le = data.get("lets_encrypt", False)
+pasta = ipaddress.ip_network(data["pasta_network"].strip())
+ranges = [str(ipaddress.ip_network(r.strip(), strict=False)) for r in data["scanner_ranges"]]
 
-# Configure Traefik to route "/homelable" path requests to the homelable
-# service. Since the "instance" attribute starts with MODULE_ID, the route
-# will be removed automatically with the module.
-response = agent.tasks.run(
-    agent_id=agent.resolve_agent_id('traefik@node'),
-    action='set-route',
-    data={
-        'instance': os.environ['MODULE_ID'],
-        'url':  'http://127.0.0.1:' + os.environ["TCP_PORT"],
-        'http2https': False,
-        'lets_encrypt': False,
-        'path': '/homelable',
-    },
-)
+agent.mset_env({
+    "TRAEFIK_HOST": host,
+    "TRAEFIK_HTTP2HTTPS": str(h2hs),
+    "TRAEFIK_LETS_ENCRYPT": str(le),
+    "HOMELABLE_ADMIN_USER": data["admin_username"],
+    "HOMELABLE_SCANNER_RANGES": ",".join(ranges),
+    "PASTA_NETWORK": str(pasta),
+    "PASTA_ADDR": str(pasta[2]),
+    "PASTA_PREFIX": str(pasta.prefixlen),
+    "PASTA_GW": str(pasta[1]),
+})
 
-# Check if traefik configuration has been successfull
-agent.assert_exp(response['exit_code'] == 0)
+secrets_path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
+if data.get("admin_password"):
+    # Hash with the bcrypt library of the backend image. The password
+    # goes through stdin only, never on the command line or in the logs.
+    proc = subprocess.run(
+        ["podman", "run", "--rm", "-i", "--network=none", "--entrypoint=python",
+         os.environ["HOMELABLE_BACKEND_IMAGE"], "-c",
+         "import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.buffer.read(), bcrypt.gensalt()).decode())"],
+        input=data["admin_password"].encode(), capture_output=True, check=True)
+    pwhash = proc.stdout.decode().strip()
+    agent.assert_exp(pwhash.startswith("$2"), "bcrypt hash generation failed")
+    secrets_env = agent.read_envfile(secrets_path)
+    secrets_env["AUTH_PASSWORD_HASH"] = pwhash
+    agent.write_envfile(secrets_path, secrets_env)  # keeps SECRET_KEY and the file mode
+os.chmod(secrets_path, 0o600)
+
+# Env file of the backend, regenerated at every configuration. Values are
+# written as KEY=value without quotes: podman --env-file passes them as
+# they are, and the backend decodes the lists as JSON.
+agent.write_envfile("homelable.env", {
+    "AUTH_MODE": "local",
+    "AUTH_USERNAME": data["admin_username"],
+    "SCANNER_RANGES": json.dumps(ranges, separators=(",", ":")),
+    "CORS_ORIGINS": json.dumps([f"https://{host}", f"http://{host}"], separators=(",", ":")),
+    "SQLITE_PATH": "/app/data/homelab.db",
+})

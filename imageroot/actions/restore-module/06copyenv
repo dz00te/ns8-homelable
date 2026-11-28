@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Copy the settings of the original instance. TRAEFIK_LETS_ENCRYPT is
+# left out on purpose: the DNS may not point here yet, and a failed
+# certificate check would fail the whole restore.
+#
+
+import json
+import sys
+import agent
+
+renv = json.load(sys.stdin)["environment"]
+
+agent.mset_env({evar: renv[evar] for evar in [
+    "TRAEFIK_HOST",
+    "TRAEFIK_HTTP2HTTPS",
+    "HOMELABLE_ADMIN_USER",
+    "HOMELABLE_SCANNER_RANGES",
+    "PASTA_NETWORK",
+    "PASTA_ADDR",
+    "PASTA_PREFIX",
+    "PASTA_GW",
+] if evar in renv})

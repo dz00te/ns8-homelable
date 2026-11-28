@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Validate the fields that the JSON schema cannot check: host name in use,
+# scan ranges, pasta subnet and the first admin password.
+#
+
+import ipaddress
+import json
+import os
+import subprocess
+import sys
+import agent
+
+agent.set_weight(os.path.basename(__file__), 0)  # Validation step, no task progress at all
+
+data = json.load(sys.stdin)
+errors = []
+
+
+def add_error(field, value, error):
+    errors.append({"field": field, "parameter": field, "value": value, "error": error})
+
+
+def node_networks():
+    """Networks of the node addresses and of its routes, default route excluded.
+    Networks reached through a VPN or a router appear only in the routes."""
+    networks = []
+    addrs = json.loads(subprocess.run(["/usr/sbin/ip", "-j", "-4", "addr"],
+                                      capture_output=True, check=True, text=True).stdout)
+    for iface in addrs:
+        for ainfo in iface.get("addr_info", []):
+            if ainfo.get("family") == "inet":
+                networks.append(ipaddress.ip_interface(f"{ainfo['local']}/{ainfo['prefixlen']}").network)
+    routes = json.loads(subprocess.run(["/usr/sbin/ip", "-j", "-4", "route"],
+                                       capture_output=True, check=True, text=True).stdout)
+    for route in routes:
+        dst = route.get("dst", "default")
+        if dst != "default":
+            networks.append(ipaddress.ip_network(dst, strict=False))
+    return networks
+
+
+# Host name already used by another route
+host = data["host"]
+if host != os.environ.get("TRAEFIK_HOST", "") and agent.http_route_in_use(domain=host):
+    add_error("host", host, "domain_already_used_in_traefik")
+
+# Scan ranges
+ranges = []
+for value in data["scanner_ranges"]:
+    try:
+        net = ipaddress.ip_network(value.strip(), strict=False)
+        if net.version != 4:
+            raise ValueError(value)
+        ranges.append(net)
+    except ValueError:
+        add_error("scanner_ranges", value, "invalid_scanner_range")
+        break
+
+# Pasta subnet of the pod
+pasta_value = data["pasta_network"]
+try:
+    pasta = ipaddress.ip_network(pasta_value.strip())
+    if pasta.version != 4:
+        raise ValueError(pasta_value)
+except ValueError:
+    pasta = None
+    add_error("pasta_network", pasta_value, "invalid_pasta_network")
+
+if pasta is not None:
+    if not pasta.is_private:
+        add_error("pasta_network", pasta_value, "pasta_network_not_private")
+    elif not 8 <= pasta.prefixlen <= 30:
+        add_error("pasta_network", pasta_value, "pasta_network_prefix")
+    elif any(pasta.overlaps(net) for net in ranges):
+        add_error("pasta_network", pasta_value, "pasta_network_overlaps_scanner")
+    elif any(pasta.overlaps(net) for net in node_networks()):
+        add_error("pasta_network", pasta_value, "pasta_network_overlaps_node")
+
+# The first configuration needs the admin password
+if not data.get("admin_password"):
+    secrets_path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
+    if not agent.read_envfile(secrets_path).get("AUTH_PASSWORD_HASH"):
+        add_error("admin_password", "", "admin_password_required")
+
+if errors:
+    agent.set_status("validation-failed")
+    json.dump(errors, fp=sys.stdout)
+    sys.exit(2)

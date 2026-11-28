@@ -23,15 +23,110 @@
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
-            <!-- TODO remove test field and code configuration fields -->
-            <cv-text-input
-              :label="$t('settings.test_field')"
-              v-model="testField"
-              :placeholder="$t('settings.test_field')"
-              :disabled="loading.getConfiguration || loading.configureModule"
-              :invalid-message="error.testField"
-              ref="testField"
-            ></cv-text-input>
+            <NsTextInput
+              :label="$t('settings.host')"
+              placeholder="homelable.example.org"
+              v-model.trim="host"
+              :invalid-message="error.host"
+              :disabled="loadingUi"
+              class="mg-bottom"
+              ref="host"
+            />
+            <div v-if="configuredHost" class="mg-bottom">
+              <cv-link :href="'https://' + configuredHost" target="_blank">
+                {{ $t("settings.open_app") }}
+              </cv-link>
+            </div>
+            <NsToggle
+              value="letsEncrypt"
+              :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+              v-model="isLetsEncryptEnabled"
+              :disabled="loadingUi"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                <div class="mg-bottom-sm">
+                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                </div>
+                <div class="mg-bottom-sm">
+                  <cv-link @click="goToCertificates">
+                    {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
+                  </cv-link>
+                </div>
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsToggle
+              value="httpToHttps"
+              :label="$t('settings.http_to_https')"
+              v-model="isHttpToHttpsEnabled"
+              :disabled="loadingUi"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsTextInput
+              :label="$t('settings.admin_username')"
+              v-model.trim="adminUsername"
+              :invalid-message="error.admin_username"
+              :disabled="loadingUi"
+              autocomplete="off"
+              class="mg-bottom"
+              ref="admin_username"
+            />
+            <NsTextInput
+              :label="$t('settings.admin_password')"
+              type="password"
+              v-model="adminPassword"
+              :helper-text="
+                adminPasswordSet
+                  ? $t('settings.admin_password_helper_keep')
+                  : $t('settings.admin_password_helper_first')
+              "
+              :invalid-message="error.admin_password"
+              :disabled="loadingUi"
+              autocomplete="new-password"
+              class="mg-bottom"
+              ref="admin_password"
+            />
+            <cv-text-area
+              :label="$t('settings.scanner_ranges')"
+              v-model="scannerRanges"
+              placeholder="192.168.1.0/24"
+              :helper-text="$t('settings.scanner_ranges_helper')"
+              :invalid-message="error.scanner_ranges"
+              :disabled="loadingUi"
+              :rows="4"
+              class="mg-bottom"
+              ref="scanner_ranges"
+            />
+            <cv-accordion ref="accordion" class="mg-bottom">
+              <cv-accordion-item :open="isAdvancedOpen">
+                <template slot="title">{{ $t("settings.advanced") }}</template>
+                <template slot="content">
+                  <NsTextInput
+                    :label="$t('settings.pasta_network')"
+                    placeholder="10.255.255.0/24"
+                    v-model.trim="pastaNetwork"
+                    :helper-text="$t('settings.pasta_network_helper')"
+                    :invalid-message="error.pasta_network"
+                    :disabled="loadingUi"
+                    class="mg-bottom"
+                    ref="pasta_network"
+                  />
+                </template>
+              </cv-accordion-item>
+            </cv-accordion>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -46,7 +141,7 @@
               kind="primary"
               :icon="Save20"
               :loading="loading.configureModule"
-              :disabled="loading.getConfiguration || loading.configureModule"
+              :disabled="loadingUi"
               >{{ $t("settings.save") }}</NsButton
             >
           </cv-form>
@@ -85,7 +180,16 @@ export default {
         page: "settings",
       },
       urlCheckInterval: null,
-      testField: "", // TODO remove
+      host: "",
+      configuredHost: "",
+      isLetsEncryptEnabled: false,
+      isHttpToHttpsEnabled: true,
+      adminUsername: "",
+      adminPassword: "",
+      adminPasswordSet: false,
+      scannerRanges: "",
+      pastaNetwork: "",
+      isAdvancedOpen: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -93,13 +197,25 @@ export default {
       error: {
         getConfiguration: "",
         configureModule: "",
-        testField: "", // TODO remove
-        // TODO add all validation error fields
+        host: "",
+        admin_username: "",
+        admin_password: "",
+        scanner_ranges: "",
+        pasta_network: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    loadingUi() {
+      return this.loading.getConfiguration || this.loading.configureModule;
+    },
+    scannerRangesList() {
+      return this.scannerRanges
+        .split("\n")
+        .map((r) => r.trim())
+        .filter((r) => r);
+    },
   },
   beforeRouteEnter(to, from, next) {
     next((vm) => {
@@ -115,6 +231,9 @@ export default {
     this.getConfiguration();
   },
   methods: {
+    goToCertificates() {
+      this.core.$router.push("/settings/tls-certificates");
+    },
     async getConfiguration() {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
@@ -161,27 +280,43 @@ export default {
       this.loading.getConfiguration = false;
       const config = taskResult.output;
 
-      // TODO set configuration fields
-      // ...
+      this.host = config.host;
+      this.configuredHost = config.host;
+      this.isLetsEncryptEnabled = config.lets_encrypt;
+      this.isHttpToHttpsEnabled = config.http2https;
+      this.adminUsername = config.admin_username;
+      this.adminPassword = "";
+      this.adminPasswordSet = config.admin_password_set;
+      this.scannerRanges = config.scanner_ranges.join("\n");
+      this.pastaNetwork = config.pasta_network;
 
-      // TODO remove
-      console.log("config", config);
-
-      // TODO focus first configuration field
-      this.focusElement("testField");
+      this.focusElement("host");
     },
     validateConfigureModule() {
       this.clearErrors(this);
       let isValidationOk = true;
 
-      // TODO remove testField and validate configuration fields
-      if (!this.testField) {
-        // test field cannot be empty
-        this.error.testField = this.$t("common.required");
+      const required = [
+        ["host", this.host],
+        ["admin_username", this.adminUsername],
+        ["scanner_ranges", this.scannerRangesList.length],
+        ["pasta_network", this.pastaNetwork],
+      ];
+      if (!this.adminPasswordSet) {
+        required.push(["admin_password", this.adminPassword]);
+      }
 
-        if (isValidationOk) {
-          this.focusElement("testField");
-          isValidationOk = false;
+      for (const [field, value] of required) {
+        if (!value) {
+          this.error[field] = this.$t("common.required");
+
+          if (field === "pasta_network") {
+            this.isAdvancedOpen = true;
+          }
+          if (isValidationOk) {
+            this.focusElement(field);
+            isValidationOk = false;
+          }
         }
       }
       return isValidationOk;
@@ -191,12 +326,16 @@ export default {
       let focusAlreadySet = false;
 
       for (const validationError of validationErrors) {
-        const field = validationError.field;
+        // array item errors may come as "scanner_ranges.0"
+        const field = validationError.field.split(".")[0];
 
         if (field !== "(root)") {
           // set i18n error message
           this.error[field] = this.$t("settings." + validationError.error);
 
+          if (field === "pasta_network") {
+            this.isAdvancedOpen = true;
+          }
           if (!focusAlreadySet) {
             this.focusElement(field);
             focusAlreadySet = true;
@@ -232,12 +371,23 @@ export default {
         this.configureModuleCompleted
       );
 
+      const data = {
+        host: this.host,
+        lets_encrypt: this.isLetsEncryptEnabled,
+        http2https: this.isHttpToHttpsEnabled,
+        admin_username: this.adminUsername,
+        scanner_ranges: this.scannerRangesList,
+        pasta_network: this.pastaNetwork,
+      };
+      // An empty password keeps the current one: do not send it
+      if (this.adminPassword) {
+        data.admin_password = this.adminPassword;
+      }
+
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
-          data: {
-            // TODO configuration fields
-          },
+          data,
           extra: {
             title: this.$t("settings.configure_instance", {
               instance: this.instanceName,
@@ -263,6 +413,7 @@ export default {
     },
     configureModuleCompleted() {
       this.loading.configureModule = false;
+      this.adminPassword = "";
 
       // reload configuration
       this.getConfiguration();

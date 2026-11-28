@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Apply the restored settings and start the services. No lets_encrypt:
+# it must be enabled again from the settings. No admin_password: the
+# hash comes from the restored state/secrets.env.
+#
+
+import json
+import os
+import sys
+import agent
+import agent.tasks
+
+renv = json.load(sys.stdin)["environment"]
+
+if not renv.get("TRAEFIK_HOST"):
+    print("Homelable was never configured: configure-module skipped", file=sys.stderr)
+    sys.exit(0)
+
+configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
+    "host": renv["TRAEFIK_HOST"],
+    "http2https": renv.get("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
+    "admin_username": renv.get("HOMELABLE_ADMIN_USER", "admin"),
+    "scanner_ranges": [r for r in renv.get("HOMELABLE_SCANNER_RANGES", "").split(",") if r],
+    "pasta_network": renv.get("PASTA_NETWORK", "10.255.255.0/24"),
+})
+agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")
