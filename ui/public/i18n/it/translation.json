@@ -55,7 +55,8 @@
         "mcp_host_same_as_host": "Deve essere diverso dal nome host di Homelable",
         "mcp_ip_allowlist_required": "Inserisci almeno una rete",
         "invalid_ip_allowlist": "Rete non valida in notazione CIDR",
-        "mcp_port_not_allocated": "Impossibile allocare la porta del server MCP. Controlla il nodo, poi salva di nuovo"
+        "mcp_port_not_allocated": "Impossibile allocare la porta del server MCP. Controlla il nodo, poi salva di nuovo",
+        "mcp_disabled": "Prima attiva il server MCP e salva le impostazioni"
     },
     "error": {
         "error": "Errore",

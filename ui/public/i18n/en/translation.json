@@ -55,7 +55,8 @@
         "mcp_host_same_as_host": "Must be different from the Homelable host name",
         "mcp_ip_allowlist_required": "Enter at least one network",
         "invalid_ip_allowlist": "Invalid network in CIDR notation",
-        "mcp_port_not_allocated": "The MCP server port could not be allocated. Check the node, then save again"
+        "mcp_port_not_allocated": "The MCP server port could not be allocated. Check the node, then save again",
+        "mcp_disabled": "Enable the MCP server and save the settings first"
     },
     "about": {
         "title": "About"

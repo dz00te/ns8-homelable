@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "regenerate-mcp-key input",
+    "$id": "http://schema.nethserver.org/homelable/regenerate-mcp-key-input.json",
+    "description": "Replace the MCP client key. The new key is not returned: read it from state/secrets.env on the node",
+    "examples": [
+        {}
+    ],
+    "type": "object",
+    "additionalProperties": false
+}

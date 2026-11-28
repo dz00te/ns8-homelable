@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Replace the MCP client key and restart the MCP server, so the old key
+# stops working at once. The new key is never returned: the task output
+# stays in Redis for hours. Read it from secrets.env on the node.
+# The service key (MCP server to backend) does not change, so the
+# backend keeps running. The action name is not get-*: reader roles
+# cannot run it.
+#
+
+import json
+import os
+import secrets
+import subprocess
+import sys
+import agent
+
+if os.environ.get("MCP_ENABLED") != "True":
+    agent.set_status("validation-failed")
+    json.dump([{"field": "mcp_enabled", "parameter": "mcp_enabled", "value": False,
+                "error": "mcp_disabled"}], fp=sys.stdout)
+    sys.exit(2)
+
+secrets_path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
+secrets_env = agent.read_envfile(secrets_path)
+secrets_env["MCP_API_KEY"] = secrets.token_hex(32)
+agent.write_envfile(secrets_path, secrets_env)  # keeps the other secrets and the file mode
+os.chmod(secrets_path, 0o600)
+
+subprocess.run(["systemctl", "--user", "try-restart", "homelable-mcp.service"],
+               stdout=sys.stderr, check=True)
+print("MCP client key regenerated", file=sys.stderr)
