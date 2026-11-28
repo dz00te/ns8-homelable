@@ -7,17 +7,25 @@
 
 #
 # Retry the MCP server port allocation, if the update hook failed. The
-# failure stops the configuration only when the MCP server is enabled:
-# otherwise the pod publishes the MCP port on a random host port, unused.
+# failure stops the configuration, with a validation error on
+# mcp_enabled, only when the MCP server is enabled: otherwise the pod
+# publishes the MCP port on a random host port, unused.
 #
 
 import json
+import os
 import subprocess
 import sys
 import agent
 
+agent.set_weight(os.path.basename(__file__), 0)  # Validation step, no task progress at all
+
 data = json.load(sys.stdin)
 
 if subprocess.run(["allocate-mcp-port"], stdout=sys.stderr).returncode != 0:
-    agent.assert_exp(not data.get("mcp_enabled", False), "The MCP server port is not allocated")
+    if data.get("mcp_enabled", False):
+        agent.set_status("validation-failed")
+        json.dump([{"field": "mcp_enabled", "parameter": "mcp_enabled", "value": True,
+                    "error": "mcp_port_not_allocated"}], fp=sys.stdout)
+        sys.exit(2)
     print(agent.SD_WARNING + "The MCP server port is not allocated: the MCP server cannot be enabled", file=sys.stderr)

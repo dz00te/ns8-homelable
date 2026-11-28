@@ -50,7 +50,12 @@
         "admin_username_pattern": "Usa solo lettere, cifre e . _ @ - (massimo 64 caratteri)",
         "admin_password_minLength": "Almeno 8 caratteri",
         "admin_password_maxLength": "Al massimo 72 caratteri",
-        "scanner_ranges_minItems": "Inserisci almeno una rete"
+        "scanner_ranges_minItems": "Inserisci almeno una rete",
+        "mcp_host_required": "Obbligatorio quando il server MCP è attivo",
+        "mcp_host_same_as_host": "Deve essere diverso dal nome host di Homelable",
+        "mcp_ip_allowlist_required": "Inserisci almeno una rete",
+        "invalid_ip_allowlist": "Rete non valida in notazione CIDR",
+        "mcp_port_not_allocated": "Impossibile allocare la porta del server MCP. Controlla il nodo, poi salva di nuovo"
     },
     "error": {
         "error": "Errore",

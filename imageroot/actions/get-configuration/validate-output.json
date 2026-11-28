@@ -13,7 +13,15 @@
                 "192.168.1.0/24"
             ],
             "pasta_network": "10.255.255.0/24",
-            "admin_password_set": true
+            "admin_password_set": true,
+            "mcp_enabled": true,
+            "mcp_host": "mcp.homelable.example.org",
+            "mcp_http2https": true,
+            "mcp_lets_encrypt": false,
+            "mcp_ip_allowlist": [
+                "192.168.1.0/24"
+            ],
+            "mcp_api_key_set": true
         }
     ],
     "type": "object",
@@ -24,7 +32,13 @@
         "admin_username",
         "scanner_ranges",
         "pasta_network",
-        "admin_password_set"
+        "admin_password_set",
+        "mcp_enabled",
+        "mcp_host",
+        "mcp_http2https",
+        "mcp_lets_encrypt",
+        "mcp_ip_allowlist",
+        "mcp_api_key_set"
     ],
     "properties": {
         "host": {
@@ -52,6 +66,29 @@
         "admin_password_set": {
             "type": "boolean",
             "description": "True if the administrator password hash is set"
+        },
+        "mcp_enabled": {
+            "type": "boolean"
+        },
+        "mcp_host": {
+            "type": "string",
+            "description": "Host name of the MCP server, empty if not configured"
+        },
+        "mcp_http2https": {
+            "type": "boolean"
+        },
+        "mcp_lets_encrypt": {
+            "type": "boolean"
+        },
+        "mcp_ip_allowlist": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "mcp_api_key_set": {
+            "type": "boolean",
+            "description": "True if the MCP client key exists. The key itself is never returned"
         }
     }
 }

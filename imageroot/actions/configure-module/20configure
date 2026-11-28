@@ -8,12 +8,16 @@
 #
 # Save the settings, hash the admin password and write the env file of
 # the backend. Non-secret values go to the environment; the password
-# hash goes to state/secrets.env (0600) next to SECRET_KEY.
+# hash and the MCP keys go to state/secrets.env (0600) next to SECRET_KEY.
+# The MCP keys are generated when the MCP server is enabled, kept while
+# it stays enabled, and removed when it is disabled: the backend reads
+# secrets.env, and must not accept the service key of a disabled server.
 #
 
 import ipaddress
 import json
 import os
+import secrets
 import subprocess
 import sys
 import agent
@@ -25,6 +29,8 @@ h2hs = data["http2https"]
 le = data.get("lets_encrypt", False)
 pasta = ipaddress.ip_network(data["pasta_network"].strip())
 ranges = [str(ipaddress.ip_network(r.strip(), strict=False)) for r in data["scanner_ranges"]]
+mcp_enabled = data.get("mcp_enabled", False)
+mcp_allowlist = [str(ipaddress.ip_network(n.strip(), strict=False)) for n in data.get("mcp_ip_allowlist", [])]
 
 agent.mset_env({
     "TRAEFIK_HOST": host,
@@ -36,9 +42,15 @@ agent.mset_env({
     "PASTA_ADDR": str(pasta[2]),
     "PASTA_PREFIX": str(pasta.prefixlen),
     "PASTA_GW": str(pasta[1]),
+    "MCP_ENABLED": str(mcp_enabled),
+    "MCP_HOST": data.get("mcp_host", ""),
+    "MCP_HTTP2HTTPS": str(data.get("mcp_http2https", True)),
+    "MCP_LETS_ENCRYPT": str(data.get("mcp_lets_encrypt", False)),
+    "MCP_IP_ALLOWLIST": ",".join(mcp_allowlist),
 })
 
 secrets_path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
+secrets_env = agent.read_envfile(secrets_path)
 if data.get("admin_password"):
     # Hash with the bcrypt library of the backend image. The password
     # goes through stdin only, never on the command line or in the logs.
@@ -49,9 +61,13 @@ if data.get("admin_password"):
         input=data["admin_password"].encode(), capture_output=True, check=True)
     pwhash = proc.stdout.decode().strip()
     agent.assert_exp(pwhash.startswith("$2"), "bcrypt hash generation failed")
-    secrets_env = agent.read_envfile(secrets_path)
     secrets_env["AUTH_PASSWORD_HASH"] = pwhash
-    agent.write_envfile(secrets_path, secrets_env)  # keeps SECRET_KEY and the file mode
+for key in ["MCP_API_KEY", "MCP_SERVICE_KEY"]:
+    if not mcp_enabled:
+        secrets_env.pop(key, None)
+    elif not secrets_env.get(key):
+        secrets_env[key] = secrets.token_hex(32)
+agent.write_envfile(secrets_path, secrets_env)  # keeps SECRET_KEY and the file mode
 os.chmod(secrets_path, 0o600)
 
 # Env file of the backend, regenerated at every configuration. Values are
