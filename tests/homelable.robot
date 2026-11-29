@@ -199,9 +199,14 @@ Check that a clone keeps the source settings
     Should Be Equal As Integers    ${rc}  0
     ${result} =    Evaluate    json.loads($output)    modules=json
     Set Test Variable    ${clone_id}    ${result}[module_id]
-    FOR    ${line}    IN    MCP_ENABLED=True    TRAEFIK_HTTP2HTTPS=False    HOMELABLE_ADMIN_USER=robot
-    ...    PASTA_NETWORK=10.254.254.0/24    MCP_HOST=${MCP_HOST}    MCP_IP_ALLOWLIST=127.0.0.1/32
-        Check environment variable    ${clone_id}    ${line}
+    FOR    ${name}    ${value}    IN
+    ...    MCP_ENABLED    True
+    ...    TRAEFIK_HTTP2HTTPS    False
+    ...    HOMELABLE_ADMIN_USER    robot
+    ...    PASTA_NETWORK    10.254.254.0/24
+    ...    MCP_HOST    ${MCP_HOST}
+    ...    MCP_IP_ALLOWLIST    127.0.0.1/32
+        Check environment variable    ${clone_id}    ${name}=${value}
     END
     # The clone gets its own MCP port, but the same keys (a move is a clone)
     ${src_port} =    Execute Command    runagent -m ${module_id} sed -n 's/^TCP_MCP_PORT=//p' environment
