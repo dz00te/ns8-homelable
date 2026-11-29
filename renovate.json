@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>NethServer/.github:ns8-automerge"]
+  "extends": ["local>NethServer/.github:ns8-automerge"],
+  "packageRules": [
+    {
+      "description": "Update the backend, frontend and MCP images of Homelable together, in one PR",
+      "matchPackageNames": ["/^ghcr\\.io\\/pouzor\\/homelable-/"],
+      "groupName": "homelable"
+    }
+  ]
 }
