@@ -5,7 +5,9 @@
 
 #
 # Homelable frontend: nginx serves the web UI and proxies /api/ to the
-# backend on the pod loopback.
+# backend on the pod loopback. Stop it with SIGTERM (fast shutdown): with
+# the default SIGQUIT nginx waits for the status websocket of open
+# browsers, podman kills it after 10 seconds and the unit fails.
 #
 [Unit]
 Description=Homelable frontend (nginx)
@@ -26,6 +28,7 @@ ExecStart=/usr/bin/podman run \
     --cgroups=no-conmon \
     --pod-id-file=%t/homelable.pod-id \
     --replace --name=%N \
+    --stop-signal=SIGTERM \
     ${HOMELABLE_FRONTEND_IMAGE}
 ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 10
 ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id

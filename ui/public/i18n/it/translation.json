@@ -50,7 +50,25 @@
         "admin_username_pattern": "Usa solo lettere, cifre e . _ @ - (massimo 64 caratteri)",
         "admin_password_minLength": "Almeno 8 caratteri",
         "admin_password_maxLength": "Al massimo 72 caratteri",
-        "scanner_ranges_minItems": "Inserisci almeno una rete"
+        "scanner_ranges_minItems": "Inserisci almeno una rete",
+        "mcp_host_required": "Obbligatorio quando il server MCP è attivo",
+        "mcp_host_same_as_host": "Deve essere diverso dal nome host di Homelable",
+        "mcp_ip_allowlist_required": "Inserisci almeno una rete",
+        "invalid_ip_allowlist": "Rete non valida in notazione CIDR",
+        "mcp_port_not_allocated": "Impossibile allocare la porta del server MCP. Controlla il nodo, poi salva di nuovo",
+        "mcp_disabled": "Prima attiva il server MCP e salva le impostazioni",
+        "mcp_enabled": "Server MCP",
+        "mcp_enabled_tooltip": "Permette agli assistenti AI di leggere e modificare l'inventario di Homelable tramite il Model Context Protocol. Esponilo solo a reti fidate",
+        "mcp_host": "Nome host del server MCP (FQDN)",
+        "mcp_host_helper": "Nome host dedicato, diverso da quello di Homelable",
+        "mcp_host_anyOf": "Deve essere un nome di dominio completo valido",
+        "mcp_ip_allowlist": "Reti dei client ammessi",
+        "mcp_ip_allowlist_helper": "Una rete per riga, in notazione CIDR (es. 192.168.1.0/24). Gli altri client vengono rifiutati",
+        "mcp_endpoint": "Endpoint MCP: {url}, con la chiave client nell'header X-API-Key",
+        "mcp_key_shell": "La chiave client non viene mai mostrata qui. Leggila da root sul nodo con:",
+        "mcp_regenerate_key": "Rigenera chiave",
+        "mcp_regenerate_key_confirm": "La chiave attuale smette subito di funzionare: ogni client MCP va riconfigurato con la chiave nuova.",
+        "cancel": "Annulla"
     },
     "error": {
         "error": "Errore",
@@ -72,7 +90,8 @@
         "get-name": "Visualizza nome",
         "list-backup-repositories": "Elenca repository di backup",
         "list-backups": "Elenca backup",
-        "list-installed-modules": "Elenca moduli installati"
+        "list-installed-modules": "Elenca moduli installati",
+        "regenerate-mcp-key": "Rigenera chiave MCP"
     },
     "task": {
         "cannot_create_task": "Impossibile eseguire il task {action}"

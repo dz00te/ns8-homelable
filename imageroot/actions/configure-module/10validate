@@ -7,7 +7,8 @@
 
 #
 # Validate the fields that the JSON schema cannot check: host name in use,
-# scan ranges, pasta subnet and the first admin password.
+# scan ranges, pasta subnet, the first admin password and the MCP server
+# settings, required only when the MCP server is enabled.
 #
 
 import ipaddress
@@ -88,6 +89,27 @@ if not data.get("admin_password"):
     secrets_path = os.path.join(os.environ["AGENT_STATE_DIR"], "secrets.env")
     if not agent.read_envfile(secrets_path).get("AUTH_PASSWORD_HASH"):
         add_error("admin_password", "", "admin_password_required")
+
+# MCP server: dedicated host name and client allowlist
+if data.get("mcp_enabled", False):
+    mcp_host = data.get("mcp_host", "")
+    mcp_route_active = os.environ.get("MCP_ENABLED") == "True" and mcp_host == os.environ.get("MCP_HOST")
+    if not mcp_host:
+        add_error("mcp_host", mcp_host, "mcp_host_required")
+    elif mcp_host == host:
+        add_error("mcp_host", mcp_host, "mcp_host_same_as_host")
+    elif not mcp_route_active and agent.http_route_in_use(domain=mcp_host):
+        add_error("mcp_host", mcp_host, "domain_already_used_in_traefik")
+
+    allowlist = data.get("mcp_ip_allowlist", [])
+    if not allowlist:
+        add_error("mcp_ip_allowlist", "", "mcp_ip_allowlist_required")
+    for value in allowlist:
+        try:
+            ipaddress.ip_network(value.strip(), strict=False)
+        except ValueError:
+            add_error("mcp_ip_allowlist", value, "invalid_ip_allowlist")
+            break
 
 if errors:
     agent.set_status("validation-failed")

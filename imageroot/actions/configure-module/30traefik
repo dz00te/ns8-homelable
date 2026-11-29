@@ -9,19 +9,42 @@
 # Route the host name to the pod. agent.set_route() aborts the action on
 # failure, and checks the Let's Encrypt certificate when requested.
 # The route is removed with the module, since its name is MODULE_ID.
+# The MCP server has its own host name and route, MODULE_ID-mcp, open
+# only to the clients of the allowlist; the route is deleted when the
+# MCP server is disabled.
 #
 
 import json
 import os
 import sys
 import agent
+import agent.tasks
 
 data = json.load(sys.stdin)
+module_id = os.environ["MODULE_ID"]
 
 agent.set_route({
-    "instance": os.environ["MODULE_ID"],
+    "instance": module_id,
     "url": "http://127.0.0.1:" + os.environ["TCP_PORT"],
     "host": data["host"],
     "http2https": data["http2https"],
     "lets_encrypt": data.get("lets_encrypt", False),
 })
+
+if data.get("mcp_enabled", False):
+    agent.set_route({
+        "instance": f"{module_id}-mcp",
+        "url": "http://127.0.0.1:" + os.environ["TCP_MCP_PORT"],
+        "host": data["mcp_host"],
+        "http2https": data.get("mcp_http2https", True),
+        "lets_encrypt": data.get("mcp_lets_encrypt", False),
+        "ip_allowlist": os.environ["MCP_IP_ALLOWLIST"].split(","),  # normalized by 20configure
+    })
+else:
+    # delete-route ignores a missing route
+    response = agent.tasks.run(
+        agent_id=agent.resolve_agent_id("traefik@node"),
+        action="delete-route",
+        data={"instance": f"{module_id}-mcp", "lets_encrypt_cleanup": True},
+    )
+    agent.assert_exp(response["exit_code"] == 0, "MCP route removal failed")

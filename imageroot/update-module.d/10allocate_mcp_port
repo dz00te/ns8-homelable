@@ -1,0 +1,17 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Allocate the MCP server port on instances created before the image
+# requested it. It runs before 80restart, which publishes the port with
+# the pod. A failure here is only a warning in the journal: the next
+# configure-module retries, and fails if the MCP server is enabled.
+#
+
+exec 1>&2 # Redirect any output to the journal (stderr)
+
+exec allocate-mcp-port

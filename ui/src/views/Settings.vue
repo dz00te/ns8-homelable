@@ -110,6 +110,117 @@
               class="mg-bottom"
               ref="scanner_ranges"
             />
+            <NsToggle
+              value="mcpEnabled"
+              :label="$t('settings.mcp_enabled')"
+              v-model="isMcpEnabled"
+              :disabled="loadingUi"
+              class="mg-bottom"
+              ref="mcp_enabled"
+            >
+              <template #tooltip>
+                {{ $t("settings.mcp_enabled_tooltip") }}
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsInlineNotification
+              v-if="error.mcp_enabled"
+              kind="error"
+              :title="$t('settings.mcp_enabled')"
+              :description="error.mcp_enabled"
+              :showCloseButton="false"
+            />
+            <template v-if="isMcpEnabled">
+              <NsTextInput
+                :label="$t('settings.mcp_host')"
+                placeholder="mcp.homelable.example.org"
+                v-model.trim="mcpHost"
+                :helper-text="$t('settings.mcp_host_helper')"
+                :invalid-message="error.mcp_host"
+                :disabled="loadingUi"
+                class="mg-bottom"
+                ref="mcp_host"
+              />
+              <NsToggle
+                value="mcpLetsEncrypt"
+                :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+                v-model="isMcpLetsEncryptEnabled"
+                :disabled="loadingUi"
+                class="mg-bottom"
+              >
+                <template #tooltip>
+                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                </template>
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <NsToggle
+                value="mcpHttpToHttps"
+                :label="$t('settings.http_to_https')"
+                v-model="isMcpHttpToHttpsEnabled"
+                :disabled="loadingUi"
+                class="mg-bottom"
+              >
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <cv-text-area
+                :label="$t('settings.mcp_ip_allowlist')"
+                v-model="mcpIpAllowlist"
+                placeholder="192.168.1.0/24"
+                :helper-text="$t('settings.mcp_ip_allowlist_helper')"
+                :invalid-message="error.mcp_ip_allowlist"
+                :disabled="loadingUi"
+                :rows="3"
+                class="mg-bottom"
+                ref="mcp_ip_allowlist"
+              />
+              <div
+                v-if="configuredMcpEnabled && mcpApiKeySet"
+                class="mg-bottom"
+              >
+                <p class="mg-bottom-sm">
+                  {{
+                    $t("settings.mcp_endpoint", {
+                      url: "https://" + configuredMcpHost + "/mcp/",
+                    })
+                  }}
+                </p>
+                <p class="mg-bottom-sm">{{ $t("settings.mcp_key_shell") }}</p>
+                <code class="mcp-command mg-bottom-sm">{{
+                  mcpKeyCommand
+                }}</code>
+                <NsInlineNotification
+                  v-if="error.regenerateMcpKey"
+                  kind="error"
+                  :title="$t('action.regenerate-mcp-key')"
+                  :description="error.regenerateMcpKey"
+                  :showCloseButton="false"
+                />
+                <NsButton
+                  kind="tertiary"
+                  size="field"
+                  type="button"
+                  :loading="loading.regenerateMcpKey"
+                  :disabled="loadingUi || loading.regenerateMcpKey"
+                  @click="isShownRegenerateModal = true"
+                  >{{ $t("settings.mcp_regenerate_key") }}</NsButton
+                >
+              </div>
+            </template>
             <cv-accordion ref="accordion" class="mg-bottom">
               <cv-accordion-item :open="isAdvancedOpen">
                 <template slot="title">{{ $t("settings.advanced") }}</template>
@@ -148,6 +259,22 @@
         </cv-tile>
       </cv-column>
     </cv-row>
+    <NsModal
+      kind="danger"
+      size="default"
+      :visible="isShownRegenerateModal"
+      @modal-hidden="isShownRegenerateModal = false"
+      @primary-click="regenerateMcpKey"
+    >
+      <template slot="title">{{ $t("settings.mcp_regenerate_key") }}</template>
+      <template slot="content">
+        <p>{{ $t("settings.mcp_regenerate_key_confirm") }}</p>
+      </template>
+      <template slot="secondary-button">{{ $t("settings.cancel") }}</template>
+      <template slot="primary-button">{{
+        $t("settings.mcp_regenerate_key")
+      }}</template>
+    </NsModal>
   </cv-grid>
 </template>
 
@@ -190,9 +317,19 @@ export default {
       scannerRanges: "",
       pastaNetwork: "",
       isAdvancedOpen: false,
+      isMcpEnabled: false,
+      configuredMcpEnabled: false,
+      mcpHost: "",
+      configuredMcpHost: "",
+      isMcpLetsEncryptEnabled: false,
+      isMcpHttpToHttpsEnabled: true,
+      mcpIpAllowlist: "",
+      mcpApiKeySet: false,
+      isShownRegenerateModal: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
+        regenerateMcpKey: false,
       },
       error: {
         getConfiguration: "",
@@ -202,6 +339,10 @@ export default {
         admin_password: "",
         scanner_ranges: "",
         pasta_network: "",
+        mcp_enabled: "",
+        mcp_host: "",
+        mcp_ip_allowlist: "",
+        regenerateMcpKey: "",
       },
     };
   },
@@ -215,6 +356,15 @@ export default {
         .split("\n")
         .map((r) => r.trim())
         .filter((r) => r);
+    },
+    mcpIpAllowlistList() {
+      return this.mcpIpAllowlist
+        .split("\n")
+        .map((n) => n.trim())
+        .filter((n) => n);
+    },
+    mcpKeyCommand() {
+      return `runagent -m ${this.instanceName} grep ^MCP_API_KEY= secrets.env`;
     },
   },
   beforeRouteEnter(to, from, next) {
@@ -289,6 +439,14 @@ export default {
       this.adminPasswordSet = config.admin_password_set;
       this.scannerRanges = config.scanner_ranges.join("\n");
       this.pastaNetwork = config.pasta_network;
+      this.isMcpEnabled = config.mcp_enabled;
+      this.configuredMcpEnabled = config.mcp_enabled;
+      this.mcpHost = config.mcp_host;
+      this.configuredMcpHost = config.mcp_host;
+      this.isMcpLetsEncryptEnabled = config.mcp_lets_encrypt;
+      this.isMcpHttpToHttpsEnabled = config.mcp_http2https;
+      this.mcpIpAllowlist = config.mcp_ip_allowlist.join("\n");
+      this.mcpApiKeySet = config.mcp_api_key_set;
 
       this.focusElement("host");
     },
@@ -304,6 +462,10 @@ export default {
       ];
       if (!this.adminPasswordSet) {
         required.push(["admin_password", this.adminPassword]);
+      }
+      if (this.isMcpEnabled) {
+        required.push(["mcp_host", this.mcpHost]);
+        required.push(["mcp_ip_allowlist", this.mcpIpAllowlistList.length]);
       }
 
       for (const [field, value] of required) {
@@ -336,7 +498,8 @@ export default {
           if (field === "pasta_network") {
             this.isAdvancedOpen = true;
           }
-          if (!focusAlreadySet) {
+          // the MCP toggle shows its error in a notification, no focus
+          if (!focusAlreadySet && field !== "mcp_enabled") {
             this.focusElement(field);
             focusAlreadySet = true;
           }
@@ -378,6 +541,11 @@ export default {
         admin_username: this.adminUsername,
         scanner_ranges: this.scannerRangesList,
         pasta_network: this.pastaNetwork,
+        mcp_enabled: this.isMcpEnabled,
+        mcp_host: this.mcpHost,
+        mcp_lets_encrypt: this.isMcpLetsEncryptEnabled,
+        mcp_http2https: this.isMcpHttpToHttpsEnabled,
+        mcp_ip_allowlist: this.mcpIpAllowlistList,
       };
       // An empty password keeps the current one: do not send it
       if (this.adminPassword) {
@@ -418,10 +586,69 @@ export default {
       // reload configuration
       this.getConfiguration();
     },
+    async regenerateMcpKey() {
+      this.isShownRegenerateModal = false;
+      this.loading.regenerateMcpKey = true;
+      this.error.regenerateMcpKey = "";
+      const taskAction = "regenerate-mcp-key";
+      const eventId = this.getUuid();
+
+      this.core.$root.$once(
+        `${taskAction}-aborted-${eventId}`,
+        this.regenerateMcpKeyAborted
+      );
+      this.core.$root.$once(
+        `${taskAction}-validation-failed-${eventId}`,
+        this.regenerateMcpKeyValidationFailed
+      );
+      this.core.$root.$once(
+        `${taskAction}-completed-${eventId}`,
+        this.regenerateMcpKeyCompleted
+      );
+
+      const res = await to(
+        this.createModuleTaskForApp(this.instanceName, {
+          action: taskAction,
+          data: {},
+          extra: {
+            title: this.$t("action." + taskAction),
+            description: this.$t("common.processing"),
+            eventId,
+          },
+        })
+      );
+      const err = res[0];
+
+      if (err) {
+        console.error(`error creating task ${taskAction}`, err);
+        this.error.regenerateMcpKey = this.getErrorMessage(err);
+        this.loading.regenerateMcpKey = false;
+      }
+    },
+    regenerateMcpKeyAborted(taskResult, taskContext) {
+      console.error(`${taskContext.action} aborted`, taskResult);
+      this.error.regenerateMcpKey = this.$t("error.generic_error");
+      this.loading.regenerateMcpKey = false;
+    },
+    regenerateMcpKeyValidationFailed(validationErrors) {
+      this.loading.regenerateMcpKey = false;
+      this.error.regenerateMcpKey = validationErrors
+        .map((e) => this.$t("settings." + e.error))
+        .join(" ");
+    },
+    regenerateMcpKeyCompleted() {
+      this.loading.regenerateMcpKey = false;
+    },
   },
 };
 </script>
 
 <style scoped lang="scss">
 @import "../styles/carbon-utils";
+
+.mcp-command {
+  display: block;
+  word-break: break-all;
+  font-family: "IBM Plex Mono", monospace;
+}
 </style>

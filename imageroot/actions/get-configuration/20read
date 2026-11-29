@@ -23,6 +23,13 @@ config = {
     "pasta_network": env.get("PASTA_NETWORK", "10.255.255.0/24"),
     # Never return the hash: only tell if a password is set
     "admin_password_set": bool(secrets_env.get("AUTH_PASSWORD_HASH")),
+    "mcp_enabled": env.get("MCP_ENABLED", "False").lower() == "true",
+    "mcp_host": env.get("MCP_HOST", ""),
+    "mcp_http2https": env.get("MCP_HTTP2HTTPS", "True").lower() == "true",
+    "mcp_lets_encrypt": env.get("MCP_LETS_ENCRYPT", "False").lower() == "true",
+    "mcp_ip_allowlist": [n for n in env.get("MCP_IP_ALLOWLIST", "").split(",") if n],
+    # Never return the MCP keys: reader roles can run get-* actions
+    "mcp_api_key_set": bool(secrets_env.get("MCP_API_KEY")),
 }
 
 json.dump(config, fp=sys.stdout)

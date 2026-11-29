@@ -50,7 +50,25 @@
         "admin_username_pattern": "Use only letters, digits and . _ @ - (max 64 characters)",
         "admin_password_minLength": "At least 8 characters",
         "admin_password_maxLength": "At most 72 characters",
-        "scanner_ranges_minItems": "Enter at least one network"
+        "scanner_ranges_minItems": "Enter at least one network",
+        "mcp_host_required": "Required when the MCP server is enabled",
+        "mcp_host_same_as_host": "Must be different from the Homelable host name",
+        "mcp_ip_allowlist_required": "Enter at least one network",
+        "invalid_ip_allowlist": "Invalid network in CIDR notation",
+        "mcp_port_not_allocated": "The MCP server port could not be allocated. Check the node, then save again",
+        "mcp_disabled": "Enable the MCP server and save the settings first",
+        "mcp_enabled": "MCP server",
+        "mcp_enabled_tooltip": "Lets AI assistants read and change the Homelable inventory through the Model Context Protocol. Expose it only to trusted networks",
+        "mcp_host": "MCP server hostname (FQDN)",
+        "mcp_host_helper": "Dedicated hostname, different from the Homelable one",
+        "mcp_host_anyOf": "Must be a valid fully qualified domain name",
+        "mcp_ip_allowlist": "Allowed client networks",
+        "mcp_ip_allowlist_helper": "One network per line, in CIDR notation (e.g. 192.168.1.0/24). Other clients are refused",
+        "mcp_endpoint": "MCP endpoint: {url}, with the client key in the X-API-Key header",
+        "mcp_key_shell": "The client key is never shown here. Read it as root on the node with:",
+        "mcp_regenerate_key": "Regenerate key",
+        "mcp_regenerate_key_confirm": "The current key stops working at once: every MCP client must be configured again with the new key.",
+        "cancel": "Cancel"
     },
     "about": {
         "title": "About"
@@ -66,7 +84,8 @@
         "get-name": "Get name",
         "list-backup-repositories": "List backup repositories",
         "list-backups": "List backups",
-        "list-installed-modules": "List installed modules"
+        "list-installed-modules": "List installed modules",
+        "regenerate-mcp-key": "Regenerate MCP key"
     },
     "error": {
         "error": "Error",

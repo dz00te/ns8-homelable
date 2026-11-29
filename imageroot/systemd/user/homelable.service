@@ -9,7 +9,8 @@
 # configure-module): with the default pasta network the container shares
 # the node address and the scanner sees the node itself and the host ARP
 # cache. The frontend nginx config has the backend upstream hardcoded as
-# "backend": resolve it to the pod loopback.
+# "backend": resolve it to the pod loopback. The MCP port is always
+# published: nothing listens on it while the MCP server is disabled.
 #
 [Unit]
 Description=Homelable pod
@@ -28,6 +29,7 @@ ExecStartPre=/usr/bin/podman pod create \
     --pod-id-file=%t/homelable.pod-id \
     --name=homelable \
     --publish=127.0.0.1:${TCP_PORT}:80 \
+    --publish=127.0.0.1:${TCP_MCP_PORT}:8001 \
     --add-host=backend:127.0.0.1 \
     --network=pasta:-a,${PASTA_ADDR},-n,${PASTA_PREFIX},-g,${PASTA_GW} \
     --replace

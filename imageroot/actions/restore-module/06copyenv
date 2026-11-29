@@ -6,9 +6,10 @@
 #
 
 #
-# Copy the settings of the original instance. TRAEFIK_LETS_ENCRYPT is
-# left out on purpose: the DNS may not point here yet, and a failed
-# certificate check would fail the whole restore.
+# Copy the settings of the original instance. TRAEFIK_LETS_ENCRYPT and
+# MCP_LETS_ENCRYPT are left out on purpose: the DNS may not point here
+# yet, and a failed certificate check would fail the whole restore.
+# TCP_MCP_PORT is left out too: create-module allocated a new one.
 #
 
 import json
@@ -26,4 +27,8 @@ agent.mset_env({evar: renv[evar] for evar in [
     "PASTA_ADDR",
     "PASTA_PREFIX",
     "PASTA_GW",
+    "MCP_ENABLED",
+    "MCP_HOST",
+    "MCP_HTTP2HTTPS",
+    "MCP_IP_ALLOWLIST",
 ] if evar in renv})

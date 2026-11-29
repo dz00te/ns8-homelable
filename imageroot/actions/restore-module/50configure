@@ -6,9 +6,10 @@
 #
 
 #
-# Apply the restored settings and start the services. No lets_encrypt:
-# it must be enabled again from the settings. No admin_password: the
-# hash comes from the restored state/secrets.env.
+# Apply the restored settings and start the services. No lets_encrypt
+# and no mcp_lets_encrypt: they must be enabled again from the settings.
+# No admin_password: the hash comes from the restored state/secrets.env,
+# like the MCP keys, so the MCP clients keep working.
 #
 
 import json
@@ -29,5 +30,9 @@ configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="conf
     "admin_username": renv.get("HOMELABLE_ADMIN_USER", "admin"),
     "scanner_ranges": [r for r in renv.get("HOMELABLE_SCANNER_RANGES", "").split(",") if r],
     "pasta_network": renv.get("PASTA_NETWORK", "10.255.255.0/24"),
+    "mcp_enabled": renv.get("MCP_ENABLED", "False").lower() == "true",
+    "mcp_host": renv.get("MCP_HOST", ""),
+    "mcp_http2https": renv.get("MCP_HTTP2HTTPS", "True").lower() == "true",
+    "mcp_ip_allowlist": [n for n in renv.get("MCP_IP_ALLOWLIST", "").split(",") if n],
 })
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")
