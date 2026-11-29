@@ -10,6 +10,9 @@ ${MCP_HOST}    mcp.ci.test
 ${MCP_CONFIG}    "mcp_enabled":true,"mcp_host":"${MCP_HOST}","mcp_http2https":false,"mcp_lets_encrypt":false,"mcp_ip_allowlist":["127.0.0.1/32"]
 ${MCP_INIT}    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"robot","version":"1.0"}}}
 ${CONFIG}    "host":"${HOST}","http2https":false,"lets_encrypt":false,"admin_username":"admin","scanner_ranges":["192.168.122.0/24"],"pasta_network":"10.255.255.0/24"
+# Settings different from the create-module defaults, to check that the clone keeps them
+${CLONE_CONFIG}    "host":"${HOST}","http2https":false,"lets_encrypt":false,"admin_username":"robot","scanner_ranges":["192.168.122.0/24"],"pasta_network":"10.254.254.0/24"
+${clone_id}    ${EMPTY}
 
 *** Keywords ***
 Login to cluster-admin
@@ -61,6 +64,33 @@ Check MCP initialize with key
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     Should Contain    ${output}    "serverInfo"
+
+Check environment variable
+    [Arguments]    ${mid}    ${line}
+    ${rc} =    Execute Command    runagent -m ${mid} grep -qx '${line}' environment
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0    ${mid}: ${line} not found
+
+Read secret hash
+    # compare hashes only: the secret never appears in the test log
+    [Arguments]    ${mid}    ${name}
+    ${hash}  ${rc} =    Execute Command    runagent -m ${mid} bash -c "sed -n 's/^${name}=//p' secrets.env | sha256sum"
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    # e3b0c442... is the hash of an empty string: the secret must exist
+    Should Not Start With    ${hash}    e3b0c442
+    RETURN    ${hash}
+
+Check MCP service active
+    [Arguments]    ${mid}
+    ${rc} =    Execute Command    runagent -m ${mid} systemctl --user is-active homelable-mcp.service
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
+Remove the clone
+    IF    "${clone_id}"
+        Execute Command    remove-module --no-preserve ${clone_id}
+    END
 
 *** Test Cases ***
 Check if homelable is installed correctly
@@ -158,6 +188,30 @@ Check that the MCP client key can be regenerated
     Wait Until Keyword Succeeds    60s    5s    Check MCP initialize with key    ${key}
     ${new_service_hash} =    Read MCP service key hash
     Should Be Equal As Strings    ${new_service_hash}    ${service_hash}
+
+Check that a clone keeps the source settings
+    [Teardown]    Remove the clone
+    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data '{${CLONE_CONFIG},${MCP_CONFIG}}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    api-cli run cluster/clone-module --data '{"module":"${module_id}","node":1,"replace":false}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    ${result} =    Evaluate    json.loads($output)    modules=json
+    Set Test Variable    ${clone_id}    ${result}[module_id]
+    FOR    ${line}    IN    MCP_ENABLED=True    TRAEFIK_HTTP2HTTPS=False    HOMELABLE_ADMIN_USER=robot
+    ...    PASTA_NETWORK=10.254.254.0/24    MCP_HOST=${MCP_HOST}    MCP_IP_ALLOWLIST=127.0.0.1/32
+        Check environment variable    ${clone_id}    ${line}
+    END
+    # The clone gets its own MCP port, but the same keys (a move is a clone)
+    ${src_port} =    Execute Command    runagent -m ${module_id} sed -n 's/^TCP_MCP_PORT=//p' environment
+    ${dst_port} =    Execute Command    runagent -m ${clone_id} sed -n 's/^TCP_MCP_PORT=//p' environment
+    Should Not Be Empty    ${dst_port}
+    Should Not Be Equal As Strings    ${dst_port}    ${src_port}
+    ${src_hash} =    Read secret hash    ${module_id}    MCP_API_KEY
+    ${dst_hash} =    Read secret hash    ${clone_id}    MCP_API_KEY
+    Should Be Equal As Strings    ${dst_hash}    ${src_hash}
+    Wait Until Keyword Succeeds    120s    5s    Check MCP service active    ${clone_id}
 
 Check if the MCP server can be disabled
     ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data '{${CONFIG}}'
