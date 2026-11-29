@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Copy the settings of the source instance. The core step 10recvstate
+# imports only the variables missing in the destination, so the defaults
+# written by create-module (MCP_ENABLED, TRAEFIK_HTTP2HTTPS, admin user,
+# pasta subnet) would win over the source values. Same list as
+# restore-module/06copyenv: TRAEFIK_LETS_ENCRYPT, MCP_LETS_ENCRYPT and
+# TCP_MCP_PORT keep the destination values.
+#
+
+import agent
+
+senv = agent.read_envfile("environment.clone-module")  # written by the source, in the state dir
+
+agent.mset_env({evar: senv[evar] for evar in [
+    "TRAEFIK_HOST",
+    "TRAEFIK_HTTP2HTTPS",
+    "HOMELABLE_ADMIN_USER",
+    "HOMELABLE_SCANNER_RANGES",
+    "PASTA_NETWORK",
+    "PASTA_ADDR",
+    "PASTA_PREFIX",
+    "PASTA_GW",
+    "MCP_ENABLED",
+    "MCP_HOST",
+    "MCP_HTTP2HTTPS",
+    "MCP_IP_ALLOWLIST",
+] if evar in senv})
